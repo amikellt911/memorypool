@@ -71,38 +71,41 @@ size_t CentralCache::fetchRange(void*& start,void*& end,size_t index, size_t bat
         //span_lists_mutex_[index].unlock();
     }
     //span_lists_mutex_[index].unlock();
-    //target_span->lock_.lock();
-    fetchNum=std::min(target_span->getFreeObjects(),batchNum);
-    start=target_span->objects;
-    end=start;
-    for(size_t i=0;i<fetchNum-1;++i)
+    bool span_is_full = false;
     {
-        if (end == nullptr) {
-            // The list is shorter than fetchNum. This indicates a likely bug in span's
-            // object tracking. To prevent a crash, we must stop here and return what we have.
-            // The list is now start -> ... -> end (which is the last valid node)
-            *reinterpret_cast<void**>(start) = nullptr; // Properly terminate the list we are returning
-            fetchNum = i + 1; // We actually fetched i+1 items
-            target_span->objects = nullptr; // The span's free list is now empty
-            target_span->use_count += fetchNum;
-            target_span->location=true;
-            return fetchNum;
+        std::lock_guard<std::mutex> span_lock(target_span->lock_);
+        fetchNum=std::min(target_span->getFreeObjects(),batchNum);
+        start=target_span->objects;
+        end=start;
+        for(size_t i=0;i<fetchNum-1;++i)
+        {
+            if (end == nullptr) {
+                // The list is shorter than fetchNum. This indicates a likely bug in span's
+                // object tracking. To prevent a crash, we must stop here and return what we have.
+                // The list is now start -> ... -> end (which is the last valid node)
+                *reinterpret_cast<void**>(start) = nullptr; // Properly terminate the list we are returning
+                fetchNum = i + 1; // We actually fetched i+1 items
+                target_span->objects = nullptr; // The span's free list is now empty
+                target_span->use_count += fetchNum;
+                target_span->location=true;
+                return fetchNum;
+            }
+            end=*reinterpret_cast<void**>(end);
         }
-        end=*reinterpret_cast<void**>(end);
-    }
- 
-    if (end != nullptr) {
-        target_span->objects=*reinterpret_cast<void**>(end);
-        *reinterpret_cast<void**>(end)=nullptr;
-    } else {
-        // This can happen if the list had exactly fetchNum-1 items.
-        target_span->objects = nullptr;
-    }
 
-    target_span->use_count+=fetchNum;
-    target_span->location=true;
-    //target_span->lock_.unlock();
-    if(target_span->isFull())
+        if (end != nullptr) {
+            target_span->objects=*reinterpret_cast<void**>(end);
+            *reinterpret_cast<void**>(end)=nullptr;
+        } else {
+            // This can happen if the list had exactly fetchNum-1 items.
+            target_span->objects = nullptr;
+        }
+
+        target_span->use_count+=fetchNum;
+        target_span->location=true;
+        span_is_full = (target_span->getFreeObjects() == 0);
+    }
+    if(span_is_full)
     {   
         sp.erase(target_span);
         sp.push_back(target_span);
@@ -120,17 +123,22 @@ void CentralCache::releaseListToSpans(void* start, size_t size, size_t bytes)
     {
         void* next=*reinterpret_cast<void**>(current);
         Span* span=PageCache::getInstance().mapAddressToSpan(current);
-        //span->lock_.lock();
-        assert(index==span->size_class);
         if(span==nullptr)
         {
             return;
         }
-        *static_cast<void**>(current)=span->objects;
-        span->objects=current;
-        span->use_count--;
-        span->lock_.unlock();
-        if(span->use_count==0){
+        assert(index==span->size_class);
+        bool should_release=false;
+        {
+            std::lock_guard<std::mutex> span_lock(span->lock_);
+            *static_cast<void**>(current)=span->objects;
+            span->objects=current;
+            span->use_count--;
+            if(span->use_count==0){
+                should_release=true;
+            }
+        }
+        if(should_release){
             //std::lock_guard<std::mutex> lock(span_lists_mutex_[index]);
             //std::lock_guard<std::mutex> lock1(span->lock_);
             sp.erase(span);
