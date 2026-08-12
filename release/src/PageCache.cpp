@@ -92,7 +92,7 @@ void* PageCache::allocateSpan(size_t numPages)
         }
         else
         {
-            LogError("[PageCache:allocateSpan] 系统内存分配失败");
+            //LogError("[PageCache:allocateSpan] 系统内存分配失败");
         }
         return ptr;
     }
@@ -110,7 +110,7 @@ void PageCache::deallocateSpan(void* ptr, size_t numPages)
     // 查找对应的span，没找到代表不是PageCache分配的内存，直接返回
     auto it = spanMap_.find(ptr);
     if (it == spanMap_.end()) {
-        LogWarn("[PageCache:deallocateSpan] 未找到对应Span，不是PageCache分配的内存");
+        //LogWarn("[PageCache:deallocateSpan] 未找到对应Span，不是PageCache分配的内存");
         return;
     }
 
@@ -242,7 +242,7 @@ void* PageCache::systemAlloc(size_t numPages)
     void* ptr = mmap(nullptr, size, PROT_READ | PROT_WRITE,
                      MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (ptr == MAP_FAILED) {
-        LogError("[PageCache:systemAlloc] 系统内存分配失败，mmap返回MAP_FAILED");
+        //LogError("[PageCache:systemAlloc] 系统内存分配失败，mmap返回MAP_FAILED");
         return nullptr;
     }
 

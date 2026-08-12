@@ -157,7 +157,7 @@ void ThreadCache::returnToCentralCache(void* start, size_t size)
         {
             // 如果链表提前结束，更新实际的返回数量
             returnNum = batchNum - (i + 1);
-            LogWarn("[ThreadCache:returnToCentralCache] 链表提前结束，更新归还数量为: " + std::to_string(returnNum));
+            //LogWarn("[ThreadCache:returnToCentralCache] 链表提前结束，更新归还数量为: " + std::to_string(returnNum));
             break;
         }
     }

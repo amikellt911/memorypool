@@ -15,7 +15,7 @@ void* CentralCache::fetchRange(size_t index, size_t batchNum)
     
     // 索引检查，当索引大于等于FREE_LIST_SIZE时，说明申请内存过大应直接向系统申请
     if (index >= FREE_LIST_SIZE || batchNum == 0) {
-        LogWarn("[CentralCache:fetchRange] 索引超出范围或批量数为0，返回nullptr");
+        //LogWarn("[CentralCache:fetchRange] 索引超出范围或批量数为0，返回nullptr");
         return nullptr;
     }
 
@@ -41,7 +41,7 @@ void* CentralCache::fetchRange(size_t index, size_t batchNum)
 
             if (!result)
             {
-                LogError("[CentralCache:fetchRange] 从页缓存获取内存失败");
+                //LogError("[CentralCache:fetchRange] 从页缓存获取内存失败");
                 locks_[index].clear(std::memory_order_release);
                 return nullptr;
             }
@@ -110,7 +110,7 @@ void* CentralCache::fetchRange(size_t index, size_t batchNum)
     }
     catch (const std::exception& e) 
     {
-        LogError("[CentralCache:fetchRange] 异常: " + std::string(e.what()));
+        //LogError("[CentralCache:fetchRange] 异常: " + std::string(e.what()));
         locks_[index].clear(std::memory_order_release);
         throw;
     }
@@ -131,7 +131,7 @@ void CentralCache::returnRange(void* start, size_t size, size_t index)
                            
     // 当索引大于等于FREE_LIST_SIZE时，说明内存过大应直接向系统归还
     if (!start || index >= FREE_LIST_SIZE) {
-        LogWarn("[CentralCache:returnRange] 无效参数，不进行归还");
+        //LogWarn("[CentralCache:returnRange] 无效参数，不进行归还");
         return;
     }
 
@@ -162,7 +162,7 @@ void CentralCache::returnRange(void* start, size_t size, size_t index)
     }
     catch (const std::exception& e) 
     {
-        LogError("[CentralCache:returnRange] 异常: " + std::string(e.what()));
+        //LogError("[CentralCache:returnRange] 异常: " + std::string(e.what()));
         locks_[index].clear(std::memory_order_release);
         throw;
     }
@@ -197,7 +197,7 @@ void* CentralCache::fetchFromPageCache(size_t size)
     }
     
     if (!result) {
-        LogError("[CentralCache:fetchFromPageCache] 从页缓存获取内存失败");
+        //LogError("[CentralCache:fetchFromPageCache] 从页缓存获取内存失败");
     } else {
         //LogDebug("[CentralCache:fetchFromPageCache] 从页缓存获取内存成功，地址: " + 
         //                       std::to_string(reinterpret_cast<uintptr_t>(result)));
